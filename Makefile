@@ -1,22 +1,60 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -std=c99
+CFLAGS = -Wall 
+port =1212
 LDFLAGS = -lncurses
+addr = ::1
+mode=1
+freq=10000
+bomb_time=3
 
-build : clean prog
+all : clean ser cli
 
-run : prog
-	./prog
+serveur : ser
+	./ser $(port) $(freq) $(bomb_time)
 
-board.o : board.h
+client : cli
+	./cli $(addr) $(port) $(mode) 
+
+	
+ser: server.o gestionJeuServer.o convert.o datagramme.o sendrecv.o joueur.o bomb.o utiles.o
+	$(CC) $(CFLAGS) -o ser server.o gestionJeuServer.o convert.o datagramme.o sendrecv.o joueur.o bomb.o utiles.o 
+
+cli: client.o gestionJeuClient.o datagramme.o sendrecv.o
+	$(CC) $(CFLAGS) -o cli client.o gestionJeuClient.o datagramme.o sendrecv.o $(LDFLAGS)
+
+server.o: server.c server.h gestionJeuServer.h convert.h datagramme.h sendrecv.h
+	$(CC) $(CFLAGS) -c server.c
+
+gestionJeuServer.o: gestionJeuServer.c gestionJeuServer.h sendrecv.h
+	$(CC) $(CFLAGS) -c gestionJeuServer.c
+
+convert.o: convert.c convert.h
+	$(CC) $(CFLAGS) -c convert.c
+
+client.o: client.c client.h convert.h gestionJeuClient.h datagramme.h
+	$(CC) $(CFLAGS) -c client.c
+
+gestionJeuClient.o: gestionJeuClient.c gestionJeuClient.h sendrecv.h
+	$(CC) $(CFLAGS) -c gestionJeuClient.c
+
+datagramme.o: datagramme.c datagramme.h 
+	$(CC) $(CFLAGS) -c datagramme.c
+
+sendrecv.o: sendrecv.c sendrecv.h
+	$(CC) $(CFLAGS) -c sendrecv.c
+
+board.o: board.c board.h
 	$(CC) $(CFLAGS) -c board.c
 
-joueur.o : joueur.h
+joueur.o: joueur.c joueur.h
 	$(CC) $(CFLAGS) -c joueur.c
 
-prog: Main.o board.o joueur.o
-	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+bomb.o: bomb.c bomb.h
+	$(CC) $(CFLAGS) -c bomb.c
 
-.PHONY: clean
+utiles.o : utiles.h 
+	$(CC) $(CFLAGS) -c utiles.c
+
 
 clean:
-	rm -f prog *.o
+	rm -rf ser cli prog *.o

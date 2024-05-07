@@ -1,31 +1,34 @@
 #ifndef BOARD
 #define BOARD
 
-#include <ncurses.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "bomb.h"
-#include "utiles.h"
+#define BORDER_WIDTH 2
 
-typedef enum CASE { EMPTY, BOMBE, DESTRUCTIBLE_WALL, UNDESTRUCTIBLE_WALL} CASE;
+typedef enum CASE
+{
+    EMPTY,
+    UNDESTRUCTIBLE_WALL,
+    DESTRUCTIBLE_WALL,
+    BOMBE,
+    EXPLODE,
+    PLAYER0,
+    PLAYER1,
+    PLAYER2,
+    PLAYER3
+} CASE;
 
-typedef struct board {
-    char* grid;
+typedef struct board
+{
+    int *grid;
     int w;
     int h;
 } board;
 
+void free_board(board *board);
 
-void setup_board(board* board);
-void free_board(board* board);
-void set_grid(board* board, int x, int y, int v);
-int get_grid(board* b, int x, int y);
-void refresh_game(board* b, line* l);
-void clear_board(board* b);
-
-
-
+void clear_board(board *b);
 
 #endif
