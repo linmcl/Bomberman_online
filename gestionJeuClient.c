@@ -111,13 +111,18 @@ void *send_action(void *arg)
             {
                 if (l->cursor > 0)
                 {
-                    int r = send_tchat_tcp(l->data, param);
-                    if (r <= 0)
+                    pthread_mutex_lock(&param->mutex_end_game);
+                    if (!param->end_game)
                     {
-                        perror("sent_tchat_tcp");
-                        free(l);
-                        exit(1);
+                        int r = send_tchat_tcp(l->data, param);
+                        if (r <= 0)
+                        {
+                            perror("sent_tchat_tcp");
+                            free(l);
+                            exit(1);
+                        }
                     }
+                    pthread_mutex_unlock(&param->mutex_end_game);
                     memset(l->data, 0, TEXT_SIZE);
                     l->cursor = 0;
                 }
@@ -485,6 +490,10 @@ void refresh_game(board *b, line *l)
             default:
                 c = '?';
                 break;
+            }
+            if (c == '?')
+            {
+                printf("??????????????????????????");
             }
             mvaddch(start_y + y, start_x + x, c); // Utilise les coordonnées ajustées pour afficher le terrain au centre
         }

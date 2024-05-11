@@ -54,7 +54,7 @@ int main(int argc, char const *argv[])
         perror("erreur de connexion");
         exit(EXIT_FAILURE);
     }
-
+    freeaddrinfo(r);
     printf("Connection établis avec le serveur \n");
     /* envoyer le message de connection au serveur*/
     uint16_t init_buf;
