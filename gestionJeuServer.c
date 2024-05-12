@@ -417,7 +417,6 @@ void *recv_UDP_action(void *arg)
         if (end_game == 1)
         {
             pthread_mutex_unlock(&param->networkparam->mutex_end_game);
-            printf("fin de game dans recv_udp\n");
             break;
         }
         pthread_mutex_unlock(&param->networkparam->mutex_end_game);
@@ -466,7 +465,7 @@ void *recv_UDP_action(void *arg)
         free_dataP2(p);
     }
     close(sockrcv);
-    printf("ABC fin de recv_udp_action\n");
+    printf("fin de recv_udp_action\n");
     return 0;
 }
 
@@ -491,7 +490,6 @@ void *send_Mdiff_map(void *arg)
         int r = if_end_game(param);
         if (r >= 0)
         {
-            printf("FIN DE JEU");
             uint16_t buf = 0;
             if (param->networkparam->modeequipes)
             {
@@ -505,7 +503,6 @@ void *send_Mdiff_map(void *arg)
             {
                 if (param->networkparam->socket[i] > 0)
                 {
-                    printf("%d\n", i);
                     send_tcp((char *)&buf, param->networkparam->socket[i], 2);
                 }
             }

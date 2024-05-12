@@ -223,9 +223,11 @@ void *recv_tcp_server(void *args)
                 sprintf(param->end_text, "Le vainqueur est %d !", (int)(ntohs(entete[0]) & mask_id) >> 13);
             else
                 sprintf(param->end_text, "Les vainqueurs sont %d !", (int)(ntohs(entete[0]) & mask_eq) >> 15);
+            pthread_mutex_lock(&param->mutex_ncurse);
             mvprintw(0, 0, "%s", param->end_text);
             mvprintw(1, 0, "-%s-", "Press esc to quit.");
             refresh();
+            pthread_mutex_unlock(&param->mutex_ncurse);
             pthread_mutex_lock(&param->mutex_end_game);
             param->end_game = 1;
             pthread_mutex_unlock(&param->mutex_end_game);
@@ -430,14 +432,12 @@ void affiche_tchat_historique(line tchat_history[], int max_x, int chat_start_y,
         }
         idx2 = modulo(idx2 - 1, 5);
     }
-
     attroff(A_BOLD);
     attroff(COLOR_PAIR(1));
 }
 
 void refresh_game(board *b, line *l)
 {
-    // erase();
     //  Calcul des coordonnées de départ du terrain
     int max_y, max_x;
     getmaxyx(stdscr, max_y, max_x);
