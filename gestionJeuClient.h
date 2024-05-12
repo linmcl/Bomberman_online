@@ -23,6 +23,7 @@ struct paramTchatClient
     // pour l'affichage tchat
     int max_x;
     int max_y;
+    pthread_mutex_t mutex_ncurse;
 };
 typedef struct paramTchatClient paramtc;
 // initialise une struct paramTchatClient

@@ -35,6 +35,8 @@ paramtc *init_paramtc(int socket_serv, int id, int eq, int portUDP, int port_mdi
     p->end_game = 0;
     pthread_mutex_init(&(p->mutex_end_game), 0);
     memset(p->end_text, 0, sizeof(p->end_text));
+    pthread_mutex_init(&(p->mutex_ncurse), 0);
+
     return p;
 }
 
@@ -137,7 +139,9 @@ void *send_action(void *arg)
             }
             val = 6;
         }
+        pthread_mutex_lock(&param->mutex_ncurse);
         refresh_tchat(l, param->max_x, chat_start_y);
+        pthread_mutex_unlock(&param->mutex_ncurse);
 
         // encode de l'entête
         if (param->modeequipes)
@@ -256,8 +260,9 @@ void *recv_tcp_server(void *args)
 
         memcpy(tchat_history[idx].data, smsg, strlen(smsg) + 1);
         tchat_history[idx].cursor = strlen(smsg);
-
+        pthread_mutex_lock(&param->mutex_ncurse);
         affiche_tchat_historique(tchat_history, param->max_x, chat_start_y, idx);
+        pthread_mutex_unlock(&param->mutex_ncurse);
         idx = (idx + 1) % 5;
         free_dataP3(p);
     }
@@ -344,7 +349,9 @@ void *recv_mdiff_serv(void *args)
             }
             free_dataP6(p);
         }
+        pthread_mutex_lock(&param->mutex_ncurse);
         refresh_game(b, NULL);
+        pthread_mutex_unlock(&param->mutex_ncurse);
     }
     free(b->grid);
     free(b);

@@ -31,6 +31,7 @@ struct networkParam
     int end_game;
     pthread_mutex_t mutex_end_game;
     pthread_mutex_t mutex_socket;
+    pthread_mutex_t mutex_read_tcp;
     int *read_tcp_on;
 };
 typedef struct networkParam networkParam;

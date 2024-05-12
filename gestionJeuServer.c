@@ -32,6 +32,7 @@ networkParam *init_networkParam(int p_mdiff, int p_udp, int modeequipe, int game
     p->end_game = 0;
     pthread_mutex_init(&(p->mutex_socket), NULL);
     pthread_mutex_init(&(p->mutex_end_game), NULL);
+    pthread_mutex_init(&(p->mutex_read_tcp), NULL);
     p->read_tcp_on = malloc(sizeof(int) * 4);
     for (int i = 0; i < 4; i++)
     {
@@ -294,6 +295,7 @@ void *manage_tchat_client(void *arg)
 {
     paramTchat *param = (paramTchat *)arg;
     int *socket = param->networkparam->socket;
+    signal(SIGPIPE, SIG_IGN);
     while (1)
     {
         // On récupere l'entete du message
@@ -303,9 +305,9 @@ void *manage_tchat_client(void *arg)
         if (recu == 0)
         {
             printf("Fermeture tcp joueur %d\n", param->writer);
+            pthread_mutex_lock(&param->networkparam->mutex_read_tcp);
             param->networkparam->read_tcp_on[get_index(param->networkparam->socket, 4, param->writer)] = -1;
-            pthread_mutex_lock(&param->networkparam->mutex_socket);
-            pthread_mutex_unlock(&param->networkparam->mutex_socket);
+            pthread_mutex_unlock(&param->networkparam->mutex_read_tcp);
             break;
         }
         if (recu < 0)
@@ -337,9 +339,10 @@ void *manage_tchat_client(void *arg)
                 continue;
             /*gestion des joueurs deconnecter*/
             pthread_mutex_lock(&param->networkparam->mutex_socket);
-            int still_on = socket[i];
+            int still_on = param->networkparam->socket[i];
             if (still_on == -1)
             {
+                printf("%d\n", i);
                 pthread_mutex_unlock(&param->networkparam->mutex_socket);
                 continue;
             }
@@ -351,15 +354,29 @@ void *manage_tchat_client(void *arg)
             encodedatP3(buf, 13, p->id, p->eq, strlen(msg));
             // envoie de l'entete
             int sent = send_tcp((char *)buf, socket[i], 4);
-            if (sent <= 0)
+            if (sent < 0)
             {
-                perror("sent");
+                perror("sent1");
+                pthread_mutex_lock(&param->networkparam->mutex_socket);
+                param->networkparam->socket[i] = -1;
+                pthread_mutex_unlock(&param->networkparam->mutex_socket);
+                pthread_mutex_lock(&param->networkparam->mutex_read_tcp);
+                param->networkparam->read_tcp_on[i] = -1;
+                pthread_mutex_unlock(&param->networkparam->mutex_read_tcp);
+                continue;
             }
             // envoie du message
             sent = send_tcp(msg, socket[i], strlen(msg));
-            if (sent <= 0)
+            if (sent < 0)
             {
-                perror("sent");
+                printf("Deconnection du joueur %d\n", i);
+                pthread_mutex_lock(&param->networkparam->mutex_socket);
+                param->networkparam->socket[i] = -1;
+                pthread_mutex_unlock(&param->networkparam->mutex_socket);
+                pthread_mutex_lock(&param->networkparam->mutex_read_tcp);
+                param->networkparam->read_tcp_on[i] = -1;
+                pthread_mutex_unlock(&param->networkparam->mutex_read_tcp);
+                continue;
             }
         }
     }
@@ -474,6 +491,7 @@ void *send_Mdiff_map(void *arg)
         int r = if_end_game(param);
         if (r >= 0)
         {
+            printf("FIN DE JEU");
             uint16_t buf = 0;
             if (param->networkparam->modeequipes)
             {
@@ -485,9 +503,12 @@ void *send_Mdiff_map(void *arg)
             }
             for (int i = 0; i < MAX_PLAYER; i++)
             {
-                send_tcp((char *)&buf, param->networkparam->socket[i], 2);
+                if (param->networkparam->socket[i] > 0)
+                {
+                    printf("%d\n", i);
+                    send_tcp((char *)&buf, param->networkparam->socket[i], 2);
+                }
             }
-            shutdown(socksnd, SHUT_RDWR);
             pthread_mutex_lock(&param->networkparam->mutex_end_game);
             param->networkparam->end_game = 1;
             pthread_mutex_unlock(&param->networkparam->mutex_end_game);
@@ -821,18 +842,32 @@ int if_end_game(paramGame *pg)
 {
     // FIN si tout les joueurs se sont déconnecter
     int all_off = 1;
-    pthread_mutex_lock(&pg->networkparam->mutex_socket);
+    pthread_mutex_lock(&pg->networkparam->mutex_read_tcp);
     for (int i = 0; i < MAX_PLAYER; i++)
     {
         if (pg->networkparam->read_tcp_on[i] != -1)
         {
-            //      printf("%d\n", i);
             all_off = 0;
         }
     }
-    pthread_mutex_unlock(&pg->networkparam->mutex_socket);
+    pthread_mutex_unlock(&pg->networkparam->mutex_read_tcp);
     if (all_off)
     {
+        //on détermine le gagnant  , 0 si tout le monde est mort 
+        for (int i = 0; i < 4; i++)
+        {
+            if (pg->bs->joueurs[i].statut == 1)
+            {
+                if (pg->networkparam->modeequipes)
+                {
+                    return i % 2;
+                }
+                else
+                {
+                    return i;
+                }
+            }
+        }
         return 4;
     }
 
