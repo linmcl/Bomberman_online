@@ -6,11 +6,13 @@ addr = ::1
 mode=1
 freq=10000
 bomb_time=3
+grid_w=31
+grid_h=13
 
 all : clean ser cli
 
 serveur : ser
-	./ser $(port) $(freq) $(bomb_time)
+	./ser $(port) $(freq) $(bomb_time) $(grid_w) $(grid_h)
 
 client : cli
 	./cli $(addr) $(port) $(mode) 

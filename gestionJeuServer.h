@@ -33,6 +33,8 @@ struct networkParam
     pthread_mutex_t mutex_socket;
     pthread_mutex_t mutex_read_tcp;
     int *read_tcp_on;
+    int grid_w;
+    int grid_h;
 };
 typedef struct networkParam networkParam;
 
@@ -70,7 +72,7 @@ struct paramGame
 typedef struct paramGame paramGame;
 
 // initialise une struct networkParam
-networkParam *init_networkParam(int p_mdiff_snd, int p_mdiff_wr, int modeequipe, int game_id, int freq, int bomb_time);
+networkParam *init_networkParam(int p_mdiff_snd, int p_mdiff_wr, int modeequipe, int game_id, int freq, int bomb_time,int grid_w,int grid_h);
 
 // initialise une struct paramTchat
 paramTchat *init_paramTchat(networkParam *p, int w);
@@ -89,7 +91,7 @@ void *init_game(void *arg);
 // démarre la partie
 void start_game(networkParam *param);
 // initialise un board_serv
-board_serv *init_board_serv();
+board_serv *init_board_serv(int w ,int h );
 // libere le board_serv
 void free_board_serv(board_serv *b);
 // construit le board côté serveur de la même manière que le board côté client
@@ -109,7 +111,7 @@ void *recv_UDP_action(void *param);
 // envoie la map aux joueurs;
 void *send_Mdiff_map(void *param);
 // convertie un int* en un uint8_t
-uint8_t *convert_int_to_uint8t(int *ba, int size);
+uint8_t *convert_int_to_uint8t(int *ba, int w,int h ,int size);
 void get_available_explosion(board_serv *b, int x, int y, int *bufpos);
 // met a jour les positions des joueurs
 void maj_joueurs(board_serv *b, int bombe_time, int *p_action, int *p_bombe, uint8_t *p_map, int *p_indx);
