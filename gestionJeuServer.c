@@ -328,7 +328,6 @@ void *manage_tchat_client(void *arg)
         uint16_t *entete = (uint16_t *)buf;
         dataP3 *p = init_dataP3(entete);
         int codreq = entete[0] & mask_codreq;
-        // printf("codreq:%d id:%d eq:%d len:%d\n", codreq, p->id, p->eq, p->len);
 
         // reception du message
         char msg[p->len + 1];
