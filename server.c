@@ -12,7 +12,7 @@
 #include "datagramme.h"
 #include <assert.h>
 
-int server_init(int port, int freq, int bomb_time)
+int server_init(int port, int freq, int bomb_time, int grid_w, int grid_h)
 {
     int serv_sock = get_sock_serv(port);
     if (serv_sock < 0)
@@ -26,10 +26,10 @@ int server_init(int port, int freq, int bomb_time)
     int socket_client = 0;
     int port_mdiff = 1024;
     int port_UDP = 1025;
-    networkParam *param1 = init_networkParam(port_mdiff, port_UDP, 0, partie_solo_id, freq, bomb_time);
+    networkParam *param1 = init_networkParam(port_mdiff, port_UDP, 0, partie_solo_id, freq, bomb_time, grid_w, grid_h);
     port_mdiff += 2;
     port_UDP += 2;
-    networkParam *param2 = init_networkParam(port_mdiff, port_UDP, 1, partie_team_id, freq, bomb_time);
+    networkParam *param2 = init_networkParam(port_mdiff, port_UDP, 1, partie_team_id, freq, bomb_time, grid_w, grid_h);
     printf("ready to receive connection :\n");
     while (1)
     {
@@ -87,7 +87,7 @@ int server_init(int port, int freq, int bomb_time)
                 /*Réinitialisation des parametres*/
                 port_mdiff += 2;
                 port_UDP += 2;
-                param1 = init_networkParam(port_mdiff, port_UDP, 0, partie_solo_id, freq, bomb_time);
+                param1 = init_networkParam(port_mdiff, port_UDP, 0, partie_solo_id, freq, bomb_time, grid_w, grid_h);
             }
             break;
         default:
@@ -119,7 +119,7 @@ int server_init(int port, int freq, int bomb_time)
                 /*Réinitialisation des parametres*/
                 port_mdiff += 2;
                 port_UDP += 2;
-                param2 = init_networkParam(port_mdiff, port_UDP, 1, partie_team_id, freq, bomb_time);
+                param2 = init_networkParam(port_mdiff, port_UDP, 1, partie_team_id, freq, bomb_time, grid_w, grid_h);
             }
             break;
         }
@@ -159,7 +159,7 @@ int get_sock_serv(int port)
         fprintf(stderr, "Échec de bind");
         return -1;
     }
- 
+
     r = listen(serv_sock, 0);
     if (r != 0)
     {
@@ -171,7 +171,7 @@ int get_sock_serv(int port)
 
 int main(int argn, char **args)
 {
-    if (argn >= 4)
+    if (argn >= 5)
     {
         int port = atoi(args[1]);
         assert(port >= 1024 && port <= 49151);
@@ -179,10 +179,12 @@ int main(int argn, char **args)
         assert(freq >= 0 && freq <= SECOND_IN_MIL);
         int bomb_time = atoi(args[3]); // en sec
         assert(bomb_time >= 0 && bomb_time <= 10);
-        server_init(port, freq, bomb_time);
+        int grid_w = atoi(args[4]);
+        int grid_h = atoi(args[5]);
+        server_init(port, freq, bomb_time,grid_w,grid_h);
     }
     else
     {
-        printf("format : ./server <port>\n");
+        printf("format : ./server <port> <freq> <bomb_time> <grid_w> <grid_h> \n");
     }
 }

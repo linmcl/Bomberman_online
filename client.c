@@ -101,7 +101,10 @@ int main(int argc, char const *argv[])
 
     pthread_join(send_action_thread, NULL);
     pthread_join(recv_tcp_thread, NULL);
+    pthread_mutex_lock(&param->mutex_ncurse);
+    erase();
     endwin();
+    pthread_mutex_unlock(&param->mutex_ncurse);
     printf("%s\n", param->end_text);
     free_paramtc(param);
     return 0;

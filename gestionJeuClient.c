@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <ncurses.h>
 #include <fcntl.h>
+#include <poll.h>
 
 #include <unistd.h>
 #include "gestionJeuClient.h"
@@ -15,7 +16,7 @@
 #include "sendrecv.h"
 #include "joueur.h"
 
-int num_message = 0;
+unsigned short num_message = 0;
 
 paramtc *init_paramtc(int socket_serv, int id, int eq, int portUDP, int port_mdiff, char *addr_mdiff, int modeequipe, int max_x, int max_y)
 {
@@ -42,6 +43,9 @@ paramtc *init_paramtc(int socket_serv, int id, int eq, int portUDP, int port_mdi
 
 void free_paramtc(paramtc *param)
 {
+    pthread_mutex_destroy(&param->mutex_quit);
+    pthread_mutex_destroy(&param->mutex_end_game);
+    pthread_mutex_destroy(&param->mutex_ncurse);
     free(param->addr_mdiff);
     free(param);
 }
@@ -66,12 +70,41 @@ void *send_action(void *arg)
     // Affiche le chat text en bas du terminal
     int chat_start_y = param->max_y - 1; // Décalage vers le bas
 
+    struct pollfd fds;
+    fds.fd = STDIN_FILENO;
+    fds.events = POLLOUT;
+
     while (1)
     {
         int ch;
         int val;
         uint16_t buf[2];
-        ch = getch();
+
+        // met en mode non bloquant
+        int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
+        if (flags == -1)
+            printf("erreur\n");
+        if (fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK) == -1)
+            printf("erreur\n");
+        poll(&fds, 1, 0);
+        if (!(fds.revents & POLLOUT))
+        {
+            continue;
+        }
+        else
+        {
+            pthread_mutex_lock(&param->mutex_ncurse);
+            ch = getch();
+            // met en mode bloquant
+            flags = fcntl(STDIN_FILENO, F_GETFL, 0);
+            if (flags == -1)
+                printf("erreur\n");
+            flags &= ~O_NONBLOCK;
+            if (fcntl(STDIN_FILENO, F_SETFL, flags) == -1)
+                printf("erreur\n");
+            pthread_mutex_unlock(&param->mutex_ncurse);
+        }
+
         if (ch == KEY_UP)
         {
             val = 0;
@@ -157,7 +190,7 @@ void *send_action(void *arg)
         {
             perror("erreur send\n");
         }
-        usleep(500);
+        usleep(10000);
     }
     free(l);
     close(socksnd);
@@ -189,6 +222,7 @@ void *recv_tcp_server(void *args)
         }
         pthread_mutex_unlock(&param->mutex_quit);
         pthread_mutex_unlock(&param->mutex_end_game);
+
         // on met le mode non-bloquant
         int flags = fcntl(param->socket_server, F_GETFL, 0);
         if (flags == -1)
@@ -311,7 +345,13 @@ void *recv_mdiff_serv(void *args)
     board *b = malloc(sizeof(board));
     while (1)
     {
-
+        pthread_mutex_lock(&param->mutex_quit);
+        if (param->quit)
+        {
+            pthread_mutex_unlock(&param->mutex_quit);
+            break;
+        }
+        pthread_mutex_unlock(&param->mutex_quit);
         int recu = 0;
         uint16_t buf[65536]; // taille maximale du datagramme (à ajuster selon la taille de la carte)
         memset(buf, 0, 1000 * sizeof(uint16_t));
@@ -357,7 +397,7 @@ void *recv_mdiff_serv(void *args)
     }
     free(b->grid);
     free(b);
-
+    close(sockrcv);
     return 0;
 }
 

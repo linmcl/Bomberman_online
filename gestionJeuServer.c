@@ -18,7 +18,7 @@
 #include "board.h"
 #include "utiles.h"
 
-networkParam *init_networkParam(int p_mdiff, int p_udp, int modeequipe, int game_id, int freq, int bomb_time)
+networkParam *init_networkParam(int p_mdiff, int p_udp, int modeequipe, int game_id, int freq, int bomb_time, int grid_w, int grid_h)
 {
     networkParam *p = malloc(sizeof(networkParam));
     p->socket = malloc(sizeof(int) * 4);
@@ -33,6 +33,8 @@ networkParam *init_networkParam(int p_mdiff, int p_udp, int modeequipe, int game
     pthread_mutex_init(&(p->mutex_socket), NULL);
     pthread_mutex_init(&(p->mutex_end_game), NULL);
     pthread_mutex_init(&(p->mutex_read_tcp), NULL);
+    p->grid_w = grid_w;
+    p->grid_h = grid_h;
     p->read_tcp_on = malloc(sizeof(int) * 4);
     for (int i = 0; i < 4; i++)
     {
@@ -43,6 +45,9 @@ networkParam *init_networkParam(int p_mdiff, int p_udp, int modeequipe, int game
 
 void free_networkParam(networkParam *param)
 {
+    pthread_mutex_destroy(&param->mutex_end_game);
+    pthread_mutex_destroy(&param->mutex_read_tcp);
+    pthread_mutex_destroy(&param->mutex_socket);
     free(param->socket);
     free(param->read_tcp_on);
     free(param);
@@ -83,11 +88,11 @@ void *init_game(void *arg)
     return 0;
 }
 
-board_serv *init_board_serv()
+board_serv *init_board_serv(int w, int h)
 {
     board_serv *b = malloc(sizeof(board_serv));
-    b->h = 13;
-    b->w = 13;
+    b->h = h;
+    b->w = w;
     b->bombes = calloc((b->w) * (b->h), sizeof(int));
     b->explosion = calloc((b->w) * (b->h), sizeof(int));
     b->murs = calloc((b->w) * (b->h), sizeof(int));
@@ -109,6 +114,9 @@ void free_board_serv(board_serv *b)
     free(b->bombes);
     free(b->explosion);
     free(b->murs);
+    free(b->lb);
+    free_explosion_list(b->le);
+    free(b->joueurs);
     free(b);
 }
 
@@ -212,7 +220,7 @@ int *board_serv_trad(board_serv *b)
     return trad_board;
 }
 
-uint8_t *convert_int_to_uint8t(int *ba, int size)
+uint8_t *convert_int_to_uint8t(int *ba, int w, int h, int size)
 {
     uint8_t *b = malloc(size);
     if (b == NULL)
@@ -221,13 +229,13 @@ uint8_t *convert_int_to_uint8t(int *ba, int size)
         exit(EXIT_FAILURE);
     }
 
-    for (int y = 0; y < 13; y++)
+    for (int y = 0; y < h; y++)
     {
-        for (int x = 0; x < 13; x++)
+        for (int x = 0; x < w; x++)
         {
-            if (ba[y * 13 + x] >= 0 && ba[y * 13 + x] <= 255)
+            if (ba[y * w + x] >= 0 && ba[y * w + x] <= 255)
             {
-                b[y * 13 + x] = ba[y * 13 + x];
+                b[y * w + x] = ba[y * w + x];
             }
         }
     }
@@ -238,7 +246,7 @@ paramGame *init_paramGame(networkParam *ntp)
 {
     paramGame *p = malloc(sizeof(paramGame));
     p->networkparam = ntp;
-    p->bs = init_board_serv();
+    p->bs = init_board_serv(ntp->grid_w, ntp->grid_h);
     p->last_mv = malloc(sizeof(int) * 4);
     memset(p->last_mv, -1, sizeof(int) * 4);
     p->last_bomb = calloc(4, sizeof(int));
@@ -252,7 +260,7 @@ void free_paramGame(paramGame *param)
     free(param->last_bomb);
     free(param->last_mv);
     free(param->last_num_mv);
-    free(param->bs);
+    free_board_serv(param->bs);
     free(param);
 }
 
@@ -320,7 +328,6 @@ void *manage_tchat_client(void *arg)
         uint16_t *entete = (uint16_t *)buf;
         dataP3 *p = init_dataP3(entete);
         int codreq = entete[0] & mask_codreq;
-        // printf("codreq:%d id:%d eq:%d len:%d\n", codreq, p->id, p->eq, p->len);
 
         // reception du message
         char msg[p->len + 1];
@@ -379,6 +386,7 @@ void *manage_tchat_client(void *arg)
                 continue;
             }
         }
+        free_dataP3(p);
     }
     free_paramTchat(param);
     printf("fermeture de la connection tcp\n");
@@ -482,8 +490,8 @@ void *send_Mdiff_map(void *arg)
     uint8_t *p_map = malloc(param->bs->w * param->bs->h * 3);
     memset(p_map, 0, param->bs->w * param->bs->h * 3);
     int p_indx = 0;
-    int freq_num = 0;
-    int sec_num = 0;
+    unsigned short freq_num = 0;
+    unsigned short sec_num = 0;
     while (1)
     {
         // Gestion de fin de jeu
@@ -537,7 +545,7 @@ void *send_Mdiff_map(void *arg)
                 uint16_t buf[3 + param->bs->w * param->bs->h]; // Taille maximale du datagramme(surestimation)
                 memset(buf, 2, sizeof(buf));
 
-                uint8_t *b = convert_int_to_uint8t(ba, param->bs->w * param->bs->w);
+                uint8_t *b = convert_int_to_uint8t(ba, param->bs->w, param->bs->h, param->bs->h * param->bs->w);
                 // Encoder l'entête
                 encodedatP5(buf, 11, 0, 0, sec_num++, param->bs->h, param->bs->w, b);
                 int s = sendto(socksnd, buf, (param->bs->h * param->bs->w) + 6, 0, (struct sockaddr *)&gradrsend, sizeof(gradrsend));
@@ -545,6 +553,8 @@ void *send_Mdiff_map(void *arg)
                 {
                     perror("sendto");
                 }
+                free(ba);
+                free(b);
                 gettimeofday(&total_map, NULL);
                 gettimeofday(&freq_map, NULL);
 
@@ -588,7 +598,7 @@ void get_available_explosion(board_serv *b, int x, int y, int *bufpos)
     {
         int nx = x + explode_pos[i].x;
         int ny = y + explode_pos[i].y;
-        if (nx >= b->h || ny >= b->w || nx < 0 || ny < 0)
+        if (nx >= b->w || ny >= b->h || nx < 0 || ny < 0)
         {
             continue;
         }
@@ -608,7 +618,7 @@ void get_available_explosion(board_serv *b, int x, int y, int *bufpos)
     }
     int nx = x + explode_pos[5].x;
     int ny = y + explode_pos[5].y;
-    if (!(nx >= b->h || ny >= b->w || nx < 0 || ny < 0))
+    if (!(nx >= b->w || ny >= b->h || nx < 0 || ny < 0))
     {
         int mur = b->murs[ny * b->w + nx];
         if (bufpos[1] == 2 && bufpos[4] == 2)
@@ -631,7 +641,7 @@ void get_available_explosion(board_serv *b, int x, int y, int *bufpos)
     {
         int nx = x + explode_pos[i].x;
         int ny = y + explode_pos[i].y;
-        if (nx >= b->h || ny >= b->w || nx < 0 || ny < 0)
+        if (nx >= b->w || ny >= b->h || nx < 0 || ny < 0)
         {
             continue;
         }
@@ -656,7 +666,7 @@ void get_available_explosion(board_serv *b, int x, int y, int *bufpos)
     {
         int nx = x + explode_pos[i].x;
         int ny = y + explode_pos[i].y;
-        if (nx >= b->h || ny >= b->w || nx < 0 || ny < 0)
+        if (nx >= b->w || ny >= b->h || nx < 0 || ny < 0)
         {
             continue;
         }
@@ -741,7 +751,7 @@ void apply_action_move(board_serv *b, int jid, int action, uint8_t *p_map, int *
     int nx = b->joueurs[jid].coord.x + dep[action].x;
     int ny = b->joueurs[jid].coord.y + dep[action].y;
 
-    if (nx >= b->h || ny >= b->w || nx < 0 || ny < 0)
+    if (nx >= b->w || ny >= b->h || nx < 0 || ny < 0)
     {
         return;
     }
@@ -850,7 +860,7 @@ int if_end_game(paramGame *pg)
     pthread_mutex_unlock(&pg->networkparam->mutex_read_tcp);
     if (all_off)
     {
-        //on détermine le gagnant  , 0 si tout le monde est mort 
+        // on détermine le gagnant  , 0 si tout le monde est mort
         for (int i = 0; i < 4; i++)
         {
             if (pg->bs->joueurs[i].statut == 1)
