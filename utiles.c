@@ -46,10 +46,12 @@ void free_explosion_list(explosion_list *list)
     while (current != NULL)
     {
         node_expl *next = current->next;
+        free(current->data);
         free(current);
         current = next;
     }
     list->head = NULL; // On met la tête de liste à NULL pour marquer que la liste est vide
+    free(list);
 }
 
 void remove_first_explosion(explosion_list *list)
