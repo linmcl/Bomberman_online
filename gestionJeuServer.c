@@ -386,8 +386,8 @@ void *manage_tchat_client(void *arg)
                 pthread_mutex_unlock(&param->networkparam->mutex_read_tcp);
                 continue;
             }
-            free_dataP3(p);
         }
+        free_dataP3(p);
     }
     free_paramTchat(param);
     printf("fermeture de la connection tcp\n");
