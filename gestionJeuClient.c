@@ -175,16 +175,20 @@ void *send_action(void *arg)
         pthread_mutex_lock(&param->mutex_ncurse);
         refresh_tchat(l, param->max_x, chat_start_y);
         pthread_mutex_unlock(&param->mutex_ncurse);
-
+        if (val >= 6)
+        {
+            continue;
+        }
         // encode de l'entête
         if (param->modeequipes)
         {
-            encodedatP2(buf, 6, param->id, param->eq, num_message++, val);
+            encodedatP2(buf, 6, param->id, param->eq, num_message, val);
         }
         else
         {
-            encodedatP2(buf, 5, param->id, param->eq, num_message++, val);
+            encodedatP2(buf, 5, param->id, param->eq, num_message , val);
         }
+        num_message = (num_message + 1) % 8092;
         int s = sendto(socksnd, &buf, sizeof(buf), 0, (struct sockaddr *)&gradrsend, sizeof(gradrsend));
         if (s < 0)
         {

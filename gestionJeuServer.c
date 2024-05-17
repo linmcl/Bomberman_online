@@ -465,9 +465,10 @@ void *recv_UDP_action(void *arg)
             else
             {
                 param->last_mv[p->id] = p->action;
-                param->last_num_mv[p->id] = p->num;
             }
+            param->last_num_mv[p->id] = p->num;
         }
+        printf("id: %d act: %d num: %d \n", p->id, p->action, p->num);
         // libere mutex
         pthread_mutex_unlock(&param->mutex);
         free_dataP2(p);
@@ -532,6 +533,7 @@ void *send_Mdiff_map(void *arg)
             maj_explosion(param->bs, p_map, &p_indx);
             maj_statut_player(param, p_map, &p_indx);
             memset(param->last_mv, -1, sizeof(int) * 4);
+
             memset(param->last_bomb, 0, sizeof(int) * 4);
             pthread_mutex_unlock(&param->mutex);
 
