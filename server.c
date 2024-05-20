@@ -48,7 +48,7 @@ int server_init(int port, int freq, int bomb_time, int grid_w, int grid_h)
         {
             recu += recv(socket_client, &buf + recu, read - recu, 0);
         }
-        buf = htons(buf);
+        buf = ntohs(buf);
 
         /*On récupere le CODREQ */
         int mode = buf & mask_codreq;

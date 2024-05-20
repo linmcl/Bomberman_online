@@ -85,6 +85,16 @@ int main(int argc, char const *argv[])
     paramtc *param = init_paramtc(socket_fd, p4->id, p4->eq, p4->portUDP, p4->port_mdiff, p4->addr_mdiff, mode - 1, max_x, max_y);
     free_dataP4(p4);
 
+    // envoie au serveur que le joueur est pret ;
+    uint16_t pret_buf;
+    encodedatP1(&init_buf, 3 + param->modeequipes, param->id, param->eq);
+    send = send_tcp((char *)&pret_buf, socket_fd, sizeof(uint16_t));
+    if (send <= 0)
+    {
+        perror("send 3");
+        return 1;
+    }
+
     pthread_t recv_tcp_thread,
         send_action_thread, recv_mdiff_thread;
     // Lancer un thread pour envoyer des messages tcp au serveur

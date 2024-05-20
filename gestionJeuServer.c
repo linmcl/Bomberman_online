@@ -79,6 +79,25 @@ void *init_game(void *arg)
 {
     printf("init_game\n");
     networkParam *param = (networkParam *)arg;
+    // verification si les clients sont pret ou pas
+    uint16_t buf[1];
+    for (int i = 0; i < 4; i++)
+    {
+        memset(buf, 0, sizeof(buf));
+        int recu = recv_tcp((char *)buf, param->socket[i], sizeof(uint16_t));
+        if (recu < 0)
+        {
+            perror("recu 5");
+        }
+        else if (recu == 0)
+        {
+            printf("player %d disconnected\n", i);
+        }
+        else
+        {
+            printf("player %d ready\n", i);
+        }
+    }
     start_game(param);
     for (int i = 0; i < param->nbjoueurs; i++)
     {
